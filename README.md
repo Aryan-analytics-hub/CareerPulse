@@ -236,6 +236,11 @@ Suggestions and improvements are welcome. Before submitting changes:
 3. Review the files staged for commit.
 4. Include relevant documentation updates.
 
+## Project team
+
+- **Aryan Kumar** — Project Maintainer
+- **Akash Paira** — Project Collaborator
+
 ## License and attribution
 
 **Project code:** This repository retains the MIT License and original copyright notice for Mohammadreza Hendiani. See [LICENSE](./LICENSE).

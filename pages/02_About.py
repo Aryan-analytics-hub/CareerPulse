@@ -237,7 +237,8 @@ with col1:
 
 with col2:
     st.markdown("## CAREERPULSE")
-    st.markdown("**Modified and extended by Aryan Kumar | 2026**")
+    st.markdown("**Modified and maintained by Aryan Kumar | 2026**")
+    st.markdown("**Project Collaborator: Akash Paira**")
     st.markdown(
         "An interactive dashboard for exploring AI/ML job-market data, "
         "salary patterns, skill demand, and job-posting information."
@@ -256,6 +257,8 @@ link_col1, link_col2 = st.columns(2)
 with link_col1:
     st.markdown("**Modified project**")
     st.markdown("CareerPulse — maintained by Aryan Kumar")
+    st.markdown("**Project Collaborator**")
+    st.markdown("Akash Paira")
     st.markdown("**Original source code**")
     st.markdown(
         "[Mohammadreza Hendiani / Man2Dev]"
@@ -539,7 +542,8 @@ st.divider()
 st.markdown("---")
 st.markdown("""
 <div style='text-align: center; color: gray;'>
-    <p>CareerPulse | Modified and extended by Aryan Kumar | 2026</p>
+    <p>CareerPulse | Modified and maintained by Aryan Kumar | 2026</p>
+    <p>Project Collaborator: Akash Paira</p>
     <p>Original project: Mohammadreza Hendiani | Original source: MIT License</p>
     <p>Dataset: Global AI Job Market Trend 2025 | CC0 1.0 Universal (per source project)</p>
 </div>
