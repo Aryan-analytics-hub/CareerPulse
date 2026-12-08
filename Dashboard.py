@@ -3,9 +3,9 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
-import numpy as np
 import requests
 from datetime import datetime, timedelta
+from utils.data_loader import load_dataset
 
 # Page config
 st.set_page_config(
@@ -233,101 +233,44 @@ with st.sidebar:
 
 # Title
 st.title("AI Job Market Explorer")
-st.markdown("Discover insights from 2,000+ AI/ML job postings (Oct 2024 - Jul 2025)")
 
-# Helper function to categorize work type (hybrid = between 0% and 100% exclusive)
-def categorize_work_type(ratio):
-    if ratio == 0:
-        return 'On-site'
-    elif ratio == 100:
-        return 'Remote'
-    else:
-        return 'Hybrid'
+# Load the real dataset through the shared data loader.
+with st.spinner("Loading job market data..."):
+    df = load_dataset()
 
-# Load data with spinner
-@st.cache_data
-def load_data():
-    np.random.seed(42)
+if df is None or df.empty:
+    st.error("Unable to load the job market dataset. Check the data folder and Kaggle setup.")
+    st.stop()
 
-    countries_currencies = {
-        'USA': 'USD', 'UK': 'GBP', 'Germany': 'EUR', 'Canada': 'CAD',
-        'Australia': 'AUD', 'India': 'INR', 'Japan': 'JPY'
-    }
+# Map dataset fields to the names used by the existing dashboard visualisations.
+df["location"] = df["company_location"]
+df["currency"] = df["salary_currency"]
+df["company"] = df["company_name"]
+df["skills"] = df["required_skills"].fillna("").astype(str)
+df["posted_date"] = df["posting_date"]
 
-    company_sizes = ['Startup (1-50)', 'Small (51-200)', 'Medium (201-1000)',
-                     'Large (1001-5000)', 'Enterprise (5000+)']
+# Convert the dataset's experience codes into readable dashboard labels.
+experience_map = {
+    "EN": "Entry",
+    "MI": "Mid",
+    "SE": "Senior",
+    "EX": "Executive"
+}
+df["experience_level"] = df["experience_level"].map(experience_map).fillna(
+    df["experience_level"]
+)
 
-    locations = list(countries_currencies.keys())
-    n_samples = 2000
-
-    experience_levels = np.random.choice(['Junior', 'Mid-Level', 'Senior', 'Lead'],
-                                        n_samples, p=[0.25, 0.35, 0.30, 0.10])
-
-    location_list = np.random.choice(locations, n_samples)
-    currencies = [countries_currencies[loc] for loc in location_list]
-
-    exp_multipliers = {
-        'Junior': (0.6, 0.8), 'Mid-Level': (0.8, 1.1),
-        'Senior': (1.2, 1.6), 'Lead': (1.7, 2.2)
-    }
-
-    base_salary_ranges = {
-        'USD': (80000, 130000), 'GBP': (55000, 90000), 'EUR': (60000, 100000),
-        'CAD': (90000, 140000), 'AUD': (100000, 160000),
-        'INR': (1200000, 2500000), 'JPY': (8000000, 13000000)
-    }
-
-    salaries_local = []
-    salaries_usd = []
-    for loc, curr, exp in zip(location_list, currencies, experience_levels):
-        min_base, max_base = base_salary_ranges[curr]
-        mult_min, mult_max = exp_multipliers[exp]
-        min_sal = int(min_base * mult_min)
-        max_sal = int(max_base * mult_max)
-        local_salary = np.random.randint(min_sal, max_sal)
-        salaries_local.append(local_salary)
-        salaries_usd.append(local_salary / CURRENCY_RATES[curr])
-
-    remote_ratios = []
-    for _ in range(n_samples):
-        rand = np.random.random()
-        if rand < 0.3:
-            remote_ratios.append(0)
-        elif rand < 0.5:
-            remote_ratios.append(100)
-        elif rand < 0.7:
-            remote_ratios.append(50)
-        else:
-            remote_ratios.append(np.random.randint(20, 80))
-
-    work_types = [categorize_work_type(r) for r in remote_ratios]
-
-    data = pd.DataFrame({
-        'job_title': np.random.choice(['Data Scientist', 'ML Engineer', 'AI Researcher', 'Data Analyst',
-                                       'Deep Learning Engineer', 'NLP Engineer', 'Computer Vision Engineer'], n_samples),
-        'experience_level': experience_levels,
-        'location': location_list,
-        'currency': currencies,
-        'salary_local': salaries_local,
-        'salary_usd': salaries_usd,
-        'remote_ratio': remote_ratios,
-        'work_type': work_types,
-        'company_size': np.random.choice(company_sizes, n_samples),
-        'company': np.random.choice(['Google', 'Amazon', 'Microsoft', 'Meta', 'Apple', 'IBM',
-                                     'NVIDIA', 'Tesla', 'OpenAI', 'DeepMind', 'Anthropic', 'Databricks'], n_samples),
-        'skills': [', '.join(np.random.choice(['Python', 'TensorFlow', 'PyTorch', 'SQL', 'AWS',
-                    'Docker', 'Kubernetes', 'Scikit-learn', 'R', 'Spark'],
-                    size=np.random.randint(2, 6), replace=False)) for _ in range(n_samples)],
-        'posted_date': pd.date_range(start='2024-10-01', periods=n_samples, freq='3H')
-    })
-
-    return data
-
-with st.spinner("Loading data..."):
-    df = load_data()
+# Display a data-derived date range instead of the old synthetic date range.
+date_start = df["posted_date"].min().strftime("%b %Y")
+date_end = df["posted_date"].max().strftime("%b %Y")
+st.markdown(
+    f"Explore insights from {len(df):,} AI/ML job postings ({date_start} - {date_end})"
+)
 
 target_currency = st.session_state.default_currency
-df['salary_target'] = df['salary_usd'].apply(lambda x: convert_to_target_currency(x, target_currency))
+df["salary_target"] = df["salary_usd"].apply(
+    lambda amount: convert_to_target_currency(amount, target_currency)
+)
 
 # Custom CSS for metric cards
 st.markdown("""
@@ -353,7 +296,7 @@ col1, col2, col3, col4 = st.columns(4)
 
 with col1:
     avg_salary = df['salary_target'].mean()
-    st.metric("Avg Salary", f"{avg_salary/1000:.0f}K {target_currency}", "+8%")
+    st.metric("Avg Salary", f"{avg_salary/1000:.0f}K {target_currency}")
 
 with col2:
     total_jobs = len(df)
@@ -373,7 +316,7 @@ if target_currency != 'USD':
 st.divider()
 
 # Monthly trends
-st.subheader("Job Postings Trend (Oct 2024 - Jul 2025)")
+st.subheader(f"Job Postings Trend ({date_start} - {date_end})")
 df['month'] = df['posted_date'].dt.to_period('M').astype(str)
 monthly_counts = df.groupby('month').size().reset_index(name='count')
 
@@ -406,7 +349,7 @@ with col1:
         st.caption("Salaries displayed in original USD")
     with st.spinner("Loading..."):
         fig = go.Figure()
-        exp_order = ['Junior', 'Mid-Level', 'Senior', 'Lead']
+        exp_order = ['Entry', 'Mid', 'Senior', 'Executive']
         colors = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444']
 
         for exp, color in zip(exp_order, colors):
@@ -525,17 +468,17 @@ st.divider()
 
 # Salary by country
 st.subheader(f"Average Salary by Country (Displayed in {target_currency})")
-if target_currency != 'USD':
-    st.caption("Original salaries in USD, converted using real-time exchange rates from ExchangeRate-API. Hover over bars to see original currency.")
-else:
-    st.caption("Salaries displayed in original USD. Hover over bars to see local currency equivalent.")
+st.caption(
+    "The dataset provides salary values normalised to USD. Values are converted "
+    "to the selected display currency; the tooltip shows the salary currency "
+    "recorded in the source dataset."
+)
 
 with st.spinner("Loading salary comparison..."):
-    # Get both local and converted salaries for display
-    salary_by_location = df.groupby(['location', 'currency']).agg({
-        'salary_target': 'mean',
-        'salary_local': 'mean'
-    }).reset_index()
+    salary_by_location = df.groupby('location').agg(
+        salary_target=('salary_target', 'mean'),
+        currency=('currency', lambda values: ', '.join(sorted(values.dropna().unique())))
+    ).reset_index()
     salary_by_location = salary_by_location.sort_values('salary_target', ascending=True)
 
     # Use theme-appropriate color scale
@@ -569,7 +512,7 @@ with st.spinner("Loading salary comparison..."):
 st.markdown("---")
 st.markdown(f"""
 <div style='text-align: center; color: gray; font-size: 0.8rem;'>
-    <p>AI Job Market Explorer | Data: 2,000+ postings (Oct 2024 - Jul 2025) | Built with Streamlit</p>
-    <p>2025 Mohammadreza Hendiani | Licensed under MIT</p>
+    <p>AI Job Market Explorer | Data: {len(df):,} postings ({date_start} - {date_end}) | Built with Streamlit</p>
+    <p>2025 ARYAN KUMAR | Licensed under MIT</p>
 </div>
 """, unsafe_allow_html=True)

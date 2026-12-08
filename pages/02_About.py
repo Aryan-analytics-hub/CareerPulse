@@ -217,48 +217,70 @@ with st.sidebar:
 
 st.title("About")
 
-# Profile section
+# Project information
 col1, col2 = st.columns([1, 3])
 
 with col1:
-    st.image(
-        "https://avatars.githubusercontent.com/u/84578249",
-        caption="Profile Picture",
-        use_container_width=True
+    st.markdown(
+        """
+        <div style="padding: 28px 18px; border: 1px solid rgba(128,128,128,.25);
+                    border-radius: 12px; text-align: center;">
+            <div style="font-size: 42px;">📊</div>
+            <strong>CareerPulse</strong>
+            <div style="font-size: 13px; opacity: .75; margin-top: 6px;">
+                AI Job Market Intelligence
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
     )
 
 with col2:
-    st.markdown("## MOHAMMADREZA HENDIANI")
-    st.markdown("**Bachelor in Computer Engineering | Master-Student in Informatik**")
+    st.markdown("## CAREERPULSE")
+    st.markdown("**Modified and extended by Aryan Kumar | 2026**")
+    st.markdown(
+        "An interactive dashboard for exploring AI/ML job-market data, "
+        "salary patterns, skill demand, and job-posting information."
+    )
+    st.markdown(
+        "**Original project:** AI Job Market Explorer by "
+        "[Mohammadreza Hendiani](https://github.com/Man2Dev)."
+    )
 
 st.divider()
 
-# Contact information
-st.subheader("Contact Information")
+# Project links and attribution
+st.subheader("Project and Source")
+link_col1, link_col2 = st.columns(2)
 
-contact_col1, contact_col2 = st.columns(2)
+with link_col1:
+    st.markdown("**Modified project**")
+    st.markdown("CareerPulse — maintained by Aryan Kumar")
+    st.markdown("**Original source code**")
+    st.markdown(
+        "[Mohammadreza Hendiani / Man2Dev]"
+        "(https://github.com/BigData-SRH/Mohammadreza-Job-search)"
+    )
 
-with contact_col1:
-    st.markdown("**Email**")
-    st.markdown("[man2dev@fedoraproject.org](mailto:man2dev@fedoraproject.org)")
+with link_col2:
+    st.markdown("**Original developer**")
+    st.markdown("Mohammadreza Hendiani")
+    st.markdown("**Dataset source**")
+    st.markdown(
+        "[Global AI Job Market Trend 2025 on Kaggle]"
+        "(https://www.kaggle.com/datasets/pratyushpuri/global-ai-job-market-trend-2025)"
+    )
 
-    st.markdown("**Website**")
-    st.markdown("[hendiani.me](https://hendiani.me)")
 
-with contact_col2:
-    st.markdown("**LinkedIn**")
-    st.markdown("[mohammadreza-hendiani](https://linkedin.com/in/mohammadreza-hendiani)")
 
-    st.markdown("**GitHub**")
-    st.markdown("[Man2Dev](https://github.com/Man2Dev)")
 
 st.divider()
 
 # About the dashboard
 st.subheader("About This Dashboard")
 st.markdown("""
-The AI Job Market Explorer is an interactive data visualization dashboard designed to help job seekers,
-researchers, and industry professionals understand the current state of the AI/ML job market.
+CareerPulse is an interactive data visualization dashboard for exploring AI/ML job-market data.
+It brings together an overview of job postings, salary patterns, skill demand, and searchable job records.
 
 **Purpose:**
 This tool analyzes job postings to provide insights into salary trends, skill demands, geographic
@@ -271,8 +293,8 @@ this dashboard provides data-driven insights.
 - **Salary Analysis**: Compare salaries across experience levels, locations, and job titles
 - **Skills Insights**: Discover the most in-demand technical skills in the industry
 - **Job Search**: Filter and search through job listings based on your preferences
-- **Currency Conversion**: View salaries in your preferred currency with real-time exchange rates
-- **Data Export**: Download complete filtered data including all fields for further analysis
+- **Currency Conversion**: View USD-based salary values in a supported display currency using fetched exchange rates and fallback rates
+- **Data Export**: Download the records matching the active search filters as a CSV file
 - **Theme Support**: Choose between light and dark themes for comfortable viewing
 """)
 
@@ -283,18 +305,10 @@ st.subheader("How It Works")
 st.markdown("""
 **Data Processing Pipeline:**
 
-1. **Data Ingestion**: The dashboard loads job posting data from a CSV dataset containing information
-   about AI/ML positions globally.
-
-2. **Data Transformation**: Raw data is processed to standardize formats, calculate derived metrics
-   (like USD-equivalent salaries), and categorize work types.
-
-3. **Visualization**: Interactive charts built with Plotly allow you to explore the data from
-   multiple angles. All salary-related visualizations clearly indicate when currency conversion
-   has been applied and show the original currency where relevant.
-
-4. **Real-time Currency Conversion**: Exchange rates are fetched and used to convert salaries
-   for display (see Currency Conversion section below for details).
+1. **Data Loading**: The application uses a shared data-loading utility to read the local CSV dataset when available.
+2. **Data Preparation**: Salary and posting-date fields are converted to the expected data types. Rows missing these required values are excluded.
+3. **Work Type Classification**: The `remote_ratio` field is used to classify jobs as On-site, Hybrid, or Remote.
+4. **Visualization and Search**: Dashboard charts and job-search results use the loaded dataset. Plotly provides interactive visualizations.
 
 **Work Type Classification:**
 - **On-site**: 0% remote work
@@ -341,7 +355,7 @@ exchange rates for converting salaries from USD to your selected display currenc
 - Original salaries are stored in USD in the dataset
 - Charts and tables clearly indicate when conversion has been applied
 - Hover over data points in charts to see additional currency information
-- Downloaded CSV files include both original USD values and converted values
+- The dataset's `salary_usd` field is the source salary field; display conversion is applied for the selected currency where supported.
 """)
 
 st.divider()
@@ -356,7 +370,7 @@ currency or theme settings. Hover over charts for detailed information.
 
 - All salary visualizations show converted values in your selected currency
 - Captions below charts indicate when conversion from original currency has been applied
-- The "Average Salary by Country" chart shows data converted from various local currencies
+- Salary values originate from the dataset's USD salary field and are displayed using the selected currency setting where applicable.
 
 **Search Jobs Page:**
 
@@ -369,26 +383,23 @@ Use the filters at the top of the page to narrow down job listings based on:
 - Minimum salary (in your selected display currency)
 - Required skills
 
-Click "Apply Filters" to filter results or "Clear Filters" to reset.
+The results update when you change the filter selections. Clear a selection to broaden the results, or clear all selections to view the full dataset.
 
 **Downloading Data:**
 
-The "Download Filtered Data as CSV" button exports the **complete raw data** for all filtered jobs.
+The CSV download control exports the records that match the active filters.
 This includes:
 - All fields shown in the table (job title, company, location, etc.)
 - Fields NOT shown in the table: required_skills, posting_date, and more
-- Original salary in USD (salary_usd column)
-- Converted salary in your selected currency (salary_converted column)
-- The currency used for conversion (converted_currency column)
+- The records matching the active filters, with the dataset fields available to the export.
 
-This allows you to perform your own analysis on the complete dataset.
+The CSV can be used for further analysis. The exported columns are determined by the current download implementation.
 
 **Settings (Sidebar):**
 
 All settings are accessible from the sidebar on any page:
 - Theme toggle (Light/Dark)
-- Currency selection (affects all salary displays)
-- Reset all settings to defaults
+- Currency selection (affects salary displays)
 """)
 
 st.divider()
@@ -399,9 +410,7 @@ st.subheader("Dataset Information")
 st.markdown("""
 **Source:** Global AI Job Market Trend 2025
 
-**Description:** This dataset contains approximately 2,000+ AI/ML job postings collected between
-October 2024 and July 2025. It includes information about job titles, companies, locations,
-salaries, required skills, and work arrangements.
+**Description:** The local dataset used by the current application contains 15,000 job records and includes information about job titles, companies, locations, salaries, required skills, and work arrangements.
 
 **Data Fields:**
 | Field | Description |
@@ -429,20 +438,20 @@ col1, col2 = st.columns(2)
 
 with col1:
     st.markdown("""
-    **Project License: MIT License**
+    **Original source project: MIT License**
 
-    This project's source code is licensed under the MIT License, which permits:
+    CareerPulse is based on and modifies the original AI Job Market Explorer source code by Mohammadreza Hendiani. The original project includes an MIT License, which permits:
     - Commercial use
     - Modification
     - Distribution
     - Private use
 
-    [View Project on GitHub](https://github.com/BigData-SRH/Mohammadreza-Job-search)
+    [View Original Project on GitHub](https://github.com/BigData-SRH/Mohammadreza-Job-search)
     """)
 
 with col2:
     st.markdown("""
-    **Dataset License: CC0 1.0 Universal**
+    **Dataset License: CC0 1.0 Universal (as identified by the original project)**
 
     The dataset is released under CC0 1.0 Universal (Public Domain Dedication):
     - No rights reserved
@@ -454,41 +463,18 @@ with col2:
 
 st.divider()
 
-# Contributing & Bug Reports
-st.subheader("Contributing and Bug Reports")
+# Original project and attribution
+st.subheader("Original Project and Attribution")
+st.markdown("""
+CareerPulse is a modified and extended version of the original AI Job Market Explorer.
 
-col1, col2 = st.columns(2)
+- **Original author:** Mohammadreza Hendiani
+- **Original source repository:** [BigData-SRH / Mohammadreza-Job-search](https://github.com/BigData-SRH/Mohammadreza-Job-search)
+- **Original project license:** MIT License
 
-with col1:
-    st.markdown("""
-    **Report Bugs**
-
-    Found a bug or have a suggestion? Please report it:
-
-    1. Go to the [GitHub Issues page](https://github.com/BigData-SRH/Mohammadreza-Job-search/issues)
-    2. Click "New Issue"
-    3. Provide a clear description of the bug or suggestion
-    4. Include steps to reproduce (if applicable)
-    5. Add screenshots if helpful
-
-    We appreciate all feedback!
-    """)
-
-with col2:
-    st.markdown("""
-    **Contribute**
-
-    Want to contribute to the project?
-
-    1. Fork the [repository](https://github.com/BigData-SRH/Mohammadreza-Job-search)
-    2. Create a feature branch (`git checkout -b feature/YourFeature`)
-    3. Make your changes
-    4. Commit your changes (`git commit -m 'Add some feature'`)
-    5. Push to the branch (`git push origin feature/YourFeature`)
-    6. Open a Pull Request
-
-    Please ensure your code follows the existing style.
-    """)
+The original author's work and license notice are retained in this project. CareerPulse-specific
+changes are maintained separately from the original project.
+""")
 
 st.divider()
 
@@ -506,6 +492,7 @@ This dashboard is built using the following technologies:
 | NumPy | Numerical computing |
 | Plotly | Interactive visualizations |
 | Requests | HTTP library for API calls |
+| Kaggle | Dataset download through the Kaggle API |
 
 **External APIs:**
 
@@ -531,7 +518,7 @@ pandas>=2.0.0
 numpy>=1.24.0
 pyarrow>=22.0.0
 plotly
-requests>=2.31.0
+requests>=2.31.0\nkaggle>=1.5.16
 """, language="text")
 
 st.markdown("""
@@ -542,7 +529,7 @@ pip install -r requirements.txt
 
 To run the application:
 ```bash
-streamlit run app.py
+streamlit run Dashboard.py
 ```
 """)
 
@@ -552,7 +539,8 @@ st.divider()
 st.markdown("---")
 st.markdown("""
 <div style='text-align: center; color: gray;'>
-    <p>2025 Mohammadreza Hendiani</p>
-    <p>Project: MIT License | Dataset: CC0 1.0 Universal</p>
+    <p>CareerPulse | Modified and extended by Aryan Kumar | 2026</p>
+    <p>Original project: Mohammadreza Hendiani | Original source: MIT License</p>
+    <p>Dataset: Global AI Job Market Trend 2025 | CC0 1.0 Universal (per source project)</p>
 </div>
 """, unsafe_allow_html=True)

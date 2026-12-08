@@ -5,6 +5,8 @@ import numpy as np
 import requests
 from datetime import datetime, timedelta
 
+from utils.data_loader import load_dataset
+
 st.set_page_config(page_title="Search Jobs", page_icon="magnifying_glass", layout="wide")
 
 # Initialize session state
@@ -288,35 +290,6 @@ def convert_to_target_currency(amount_usd, target_currency='USD'):
         return amount_usd
     return amount_usd * CURRENCY_RATES.get(target_currency, 1.0)
 
-# Load real data from CSV
-@st.cache_data
-def load_data():
-    try:
-        df = pd.read_csv('data/ai_job_dataset.csv')
-        df['salary_usd'] = pd.to_numeric(df['salary_usd'], errors='coerce')
-        df['posting_date'] = pd.to_datetime(df['posting_date'], errors='coerce')
-        df = df.dropna(subset=['salary_usd', 'posting_date'])
-
-        def categorize_work_type(ratio):
-            if pd.isna(ratio):
-                return 'Unknown'
-            if ratio == 0:
-                return 'On-site'
-            elif ratio == 100:
-                return 'Remote'
-            else:
-                return 'Hybrid'
-
-        if 'remote_ratio' in df.columns:
-            df['work_type'] = df['remote_ratio'].apply(categorize_work_type)
-        else:
-            df['work_type'] = 'Unknown'
-
-        return df
-    except FileNotFoundError:
-        st.error("Dataset file not found at data/ai_job_dataset.csv")
-        return None
-
 # Sidebar settings
 with st.sidebar:
     st.markdown("### Display Settings")
@@ -364,9 +337,10 @@ st.title("Search and Filter Jobs")
 st.markdown("Find AI/ML jobs that match your criteria")
 
 with st.spinner("Loading job data..."):
-    df = load_data()
+    df = load_dataset()
 
-if df is None:
+if df is None or df.empty:
+    st.error("No job data is available. Check the dataset and data loader.")
     st.stop()
 
 target_currency = st.session_state.default_currency
@@ -374,8 +348,7 @@ df['salary_target'] = df['salary_usd'].apply(lambda x: convert_to_target_currenc
 
 # Mapping dictionaries
 experience_level_map = {
-    'EN': 'Entry', 'MI': 'Mid', 'SE': 'Senior',
-    'CT': 'Contract', 'FL': 'Freelance', 'EX': 'Executive'
+    'EN': 'Entry', 'MI': 'Mid', 'SE': 'Senior', 'EX': 'Executive'
 }
 employment_type_map = {
     'FT': 'Full-Time', 'PT': 'Part-Time', 'CT': 'Contract', 'FL': 'Freelance'
