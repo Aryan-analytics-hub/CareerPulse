@@ -1,439 +1,313 @@
-# Architecture: Secure Kaggle Integration
+# Architecture: CareerPulse Data Loading and Application Flow
 
-This document visualizes how the secure Kaggle integration works.
+This document describes the implementation currently present in the
+CareerPulse repository.
 
-## 🏗️ System Architecture
+## 1. Repository Structure
 
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                         YOUR GITHUB REPOSITORY                      │
-│                     (Public - No Secrets Here!)                     │
-├─────────────────────────────────────────────────────────────────────┤
-│                                                                     │
-│  📄 Dashboard.py                                                    │
-│  📄 pages/01_Search_Jobs.py                                        │
-│  📁 utils/                                                         │
-│     └── 📄 data_loader.py  ← Core integration logic                │
-│  📄 requirements.txt (includes: kaggle>=1.5.16)                    │
-│  📄 .gitignore (protects: kaggle.json, secrets.toml, data/)       │
-│  📄 setup_secrets.py                                               │
-│  📄 verify_setup.py                                                │
-│  📄 .streamlit/secrets.toml.example (template only)                │
-│                                                                     │
-└─────────────────────────────────────────────────────────────────────┘
-                              │
-                              │ git push
-                              ↓
-┌─────────────────────────────────────────────────────────────────────┐
-│                      STREAMLIT CLOUD DEPLOYMENT                     │
-├─────────────────────────────────────────────────────────────────────┤
-│                                                                     │
-│  🚀 Running App (Dashboard.py)                                     │
-│      │                                                              │
-│      ├─→ Imports utils/data_loader.py                              │
-│      └─→ Calls load_dataset()                                      │
-│                    │                                                │
-│                    ↓                                                │
-│  🔐 Streamlit Secrets (Settings → Secrets)                         │
-│      [kaggle]                                                       │
-│      username = "your_username"                                     │
-│      key = "your_api_key"                                           │
-│                    │                                                │
-│                    ↓                                                │
-│  📊 Data Loader Logic                                              │
-│      1. Check if data/ai_job_dataset.csv exists                    │
-│      2. If not, authenticate with Kaggle API                       │
-│      3. Download dataset                                           │
-│      4. Cache for 1 hour                                           │
-│                    │                                                │
-└────────────────────┼────────────────────────────────────────────────┘
-                     │
-                     │ HTTPS API Call
-                     ↓
-┌─────────────────────────────────────────────────────────────────────┐
-│                           KAGGLE API                                │
-├─────────────────────────────────────────────────────────────────────┤
-│                                                                     │
-│  📦 Dataset: pratyushpuri/global-ai-job-market-trend-2025          │
-│                                                                     │
-│  Returns: ai_job_dataset.csv                                       │
-│                                                                     │
-└─────────────────────────────────────────────────────────────────────┘
+``` text
+CareerPulse/
+├── Dashboard.py
+├── pages/
+│   ├── 01_Search_Jobs.py
+│   └── 02_About.py
+├── utils/
+│   └── data_loader.py
+├── data/
+│   ├── ai_job_dataset.csv
+│   └── legalcode.txt
+├── .streamlit/
+│   └── config.toml
+├── requirements.txt
+├── .gitignore
+├── README.md
+├── ARCHITECTURE.md
+├── KAGGLE_SETUP.md
+├── README_KAGGLE_INTEGRATION.md
+├── DEPLOYMENT.md
+└── LICENSE
 ```
 
----
+The repository also contains Git metadata and the local Python virtual
+environment on the developer's machine. The virtual environment is
+excluded from Git.
 
-## 🔄 Data Flow Diagram
+### Important repository facts
 
-### Local Development Flow
+-   `data/ai_job_dataset.csv` is committed to the repository.
+-   `data/legalcode.txt` is also committed to the repository.
+-   `.streamlit/config.toml` contains Streamlit theme and server
+    configuration.
+-   The repository does not currently contain `setup_secrets.py`,
+    `verify_setup.py`, or `.streamlit/secrets.toml.example`.
+-   The current `.gitignore` excludes `kaggle.json` and
+    `.streamlit/secrets.toml`, but it does **not** exclude the lowercase
+    `data/` directory.
 
-```
-Developer                  Local Machine                    Kaggle
-    │                           │                              │
-    │  1. Download kaggle.json  │                              │
-    │◄──────────────────────────┼──────────────────────────────┤
-    │                           │                              │
-    │  2. Run setup_secrets.py  │                              │
-    ├──────────────────────────►│                              │
-    │                           │                              │
-    │                    Creates ~/.kaggle/kaggle.json         │
-    │                           │ OR                           │
-    │                    .streamlit/secrets.toml               │
-    │                           │                              │
-    │  3. Run streamlit app     │                              │
-    ├──────────────────────────►│                              │
-    │                           │                              │
-    │                    Reads secrets.toml                    │
-    │                           │                              │
-    │                           │  4. API request              │
-    │                           ├─────────────────────────────►│
-    │                           │                              │
-    │                           │  5. Returns dataset          │
-    │                           │◄─────────────────────────────┤
-    │                           │                              │
-    │                    Saves to data/                        │
-    │                    Caches in memory                      │
-    │                           │                              │
-    │  6. App displays data     │                              │
-    │◄──────────────────────────┤                              │
-```
+## 2. Application Components
 
-### Streamlit Cloud Deployment Flow
+### `Dashboard.py`
 
-```
-Developer              Streamlit Cloud              Kaggle
-    │                        │                         │
-    │  1. Push to GitHub     │                         │
-    ├───────────────────────►│                         │
-    │                        │                         │
-    │  2. Deploy app         │                         │
-    ├───────────────────────►│                         │
-    │                        │                         │
-    │  3. Add secrets (UI)   │                         │
-    ├───────────────────────►│                         │
-    │                        │                         │
-    │              App starts & reads secrets          │
-    │                        │                         │
-    │              On first user visit:                │
-    │                        │                         │
-    │                        │  4. API request         │
-    │                        ├────────────────────────►│
-    │                        │                         │
-    │                        │  5. Returns dataset     │
-    │                        │◄────────────────────────┤
-    │                        │                         │
-    │              Caches in Streamlit cache           │
-    │                        │                         │
-    │  6. User sees app      │                         │
-    │◄───────────────────────┤                         │
-    │                        │                         │
-    │              Subsequent users: uses cache        │
-    │              (no Kaggle API call needed)         │
-```
+The main Streamlit dashboard. It loads the dataset through the shared
+data-loading utility and presents dashboard visualizations.
 
----
+### `pages/01_Search_Jobs.py`
 
-## 🔐 Security Layers
+The Search Jobs page. It uses the shared data loader and provides
+job-search filters and CSV export.
 
-```
-┌───────────────────────────────────────────────────────┐
-│  Layer 1: Git Security (.gitignore)                   │
-├───────────────────────────────────────────────────────┤
-│  Prevents committing:                                 │
-│  • kaggle.json                                        │
-│  • .streamlit/secrets.toml                            │
-│  • data/*.csv                                         │
-└───────────────────────────────────────────────────────┘
-                      │
-                      ↓
-┌───────────────────────────────────────────────────────┐
-│  Layer 2: Streamlit Secrets Management                │
-├───────────────────────────────────────────────────────┤
-│  Secure storage:                                      │
-│  • Encrypted at rest                                  │
-│  • Not visible in logs                                │
-│  • Isolated per app                                   │
-│  • Accessed via st.secrets API only                   │
-└───────────────────────────────────────────────────────┘
-                      │
-                      ↓
-┌───────────────────────────────────────────────────────┐
-│  Layer 3: Environment Variables                       │
-├───────────────────────────────────────────────────────┤
-│  Runtime only:                                        │
-│  • KAGGLE_USERNAME (from secrets)                     │
-│  • KAGGLE_KEY (from secrets)                          │
-│  • Cleared after download                             │
-└───────────────────────────────────────────────────────┘
-                      │
-                      ↓
-┌───────────────────────────────────────────────────────┐
-│  Layer 4: HTTPS Transport                             │
-├───────────────────────────────────────────────────────┤
-│  Secure communication:                                │
-│  • TLS 1.2+ encryption                                │
-│  • Certificate validation                             │
-│  • No credential logging                              │
-└───────────────────────────────────────────────────────┘
-                      │
-                      ↓
-┌───────────────────────────────────────────────────────┐
-│  Layer 5: Kaggle API Authentication                   │
-├───────────────────────────────────────────────────────┤
-│  Server-side validation:                              │
-│  • API key verification                               │
-│  • Rate limiting                                      │
-│  • Access control                                     │
-└───────────────────────────────────────────────────────┘
+### `pages/02_About.py`
+
+The About page. It describes CareerPulse, the dataset, and the project.
+
+### `utils/data_loader.py`
+
+The shared data-loading module. It checks for a local CSV first. If the
+CSV is not available, it attempts to retrieve the dataset from Kaggle
+using configured credentials.
+
+### `data/ai_job_dataset.csv`
+
+The dataset currently used by the application. It is committed to the
+Git repository, so it is available when the repository is deployed.
+
+### `.streamlit/config.toml`
+
+Contains the Streamlit theme and server settings. It does not contain
+Kaggle credentials.
+
+## 3. Data Loading Architecture
+
+CareerPulse uses a **local-CSV-first, Kaggle-fallback** approach.
+
+``` text
+                 CareerPulse starts
+                         |
+                         v
+             Dashboard / Search Jobs page
+                         |
+                         v
+             utils/data_loader.py
+                         |
+                         v
+          Check data/ai_job_dataset.csv
+                  /             \
+              Exists           Missing
+                |                 |
+                v                 v
+         Return local path   Check credentials
+                |             /          \
+                |       Streamlit       ~/.kaggle/
+                |        secrets        kaggle.json
+                |             \          /
+                |              v        v
+                |             Authenticate
+                |                   |
+                |                   v
+                |            Download dataset
+                |              and unzip it
+                |                   |
+                +-------------------+
+                         |
+                         v
+                  Read CSV file
+                         |
+                         v
+                Prepare and clean data
+                         |
+                         v
+                 Cache loaded data
+                         |
+                         v
+                 Return DataFrame
 ```
 
----
+### Loading sequence
 
-## 📦 Component Responsibilities
+1.  A page calls `load_dataset()` from `utils/data_loader.py`.
+2.  The loader checks whether `data/ai_job_dataset.csv` exists.
+3.  If the file exists, the loader returns its path and does not make a
+    Kaggle API request.
+4.  If the file is missing, the loader checks for Kaggle credentials.
+5.  If Streamlit secrets contain a `[kaggle]` section, the loader reads
+    the username and key from that section.
+6.  Otherwise, it checks for `~/.kaggle/kaggle.json`.
+7.  If credentials are available, the Kaggle API authenticates and
+    downloads the configured dataset into `data/`, extracting the
+    downloaded archive.
+8.  The CSV is read into a Pandas DataFrame and prepared for use by the
+    application.
 
-### 1. Dashboard.py / Pages
-**Role:** User interface
-**Security:** No credentials, no sensitive data
+**Current deployment implication:** because `data/ai_job_dataset.csv` is
+committed to the repository, the normal application startup can use that
+file directly. Kaggle authentication is only needed if the local CSV is
+absent.
 
-```python
-# Clean code - no secrets!
-from utils.data_loader import load_dataset
-df = load_dataset()
+## 4. Kaggle Configuration
+
+The configured dataset identifier is:
+
+``` text
+pratyushpuri/global-ai-job-market-trend-2025
 ```
 
-### 2. utils/data_loader.py
-**Role:** Data fetching and loading
-**Security:** Uses st.secrets, no hardcoded credentials
+The data loader supports two credential locations.
 
-```python
-# Secure credential access
-if 'kaggle' in st.secrets:
-    os.environ['KAGGLE_USERNAME'] = st.secrets['kaggle']['username']
-    os.environ['KAGGLE_KEY'] = st.secrets['kaggle']['key']
+### Option A: Streamlit secrets
+
+The data loader reads these values when a `kaggle` section is available
+in `st.secrets`:
+
+``` toml
+[kaggle]
+username = "your_kaggle_username"
+key = "your_kaggle_api_key"
 ```
 
-### 3. .gitignore
-**Role:** Prevent credential leaks
-**Security:** Blocks sensitive files from Git
+For a hosted Streamlit deployment, configure the values through the
+app's Secrets settings. Do not commit actual credentials to GitHub.
 
+### Option B: Local Kaggle credentials
+
+For local development, the data loader checks for:
+
+``` text
+~/.kaggle/kaggle.json
 ```
+
+The file must be created using Kaggle's account/API instructions. The
+project does not currently include an automated `setup_secrets.py`
+helper.
+
+### Credential handling note
+
+When Streamlit secrets are used, the current loader assigns the username
+and key to the `KAGGLE_USERNAME` and `KAGGLE_KEY` environment variables
+for Kaggle API authentication. The code does not explicitly remove those
+environment variables after the download. Do not describe them as being
+automatically cleared.
+
+## 5. Data Preparation
+
+After the CSV is loaded, the data loader performs the following
+preparation:
+
+-   Converts `salary_usd` to a numeric value.
+-   Converts `posting_date` to a datetime value.
+-   Drops rows that are missing `salary_usd` or `posting_date`.
+-   Creates `work_type` from `remote_ratio` when that field is
+    available:
+    -   `0` → `On-site`
+    -   `100` → `Remote`
+    -   Other values → `Hybrid`
+    -   Missing values → `Unknown`
+-   If `remote_ratio` is not available, `work_type` is set to `Unknown`.
+
+The prepared DataFrame is returned to the dashboard and Search Jobs
+page.
+
+## 6. Caching
+
+The `load_dataset()` function uses Streamlit's data cache:
+
+``` python
+@st.cache_data(ttl=3600)
+```
+
+The cache time-to-live is 3,600 seconds (one hour). This caches the
+result of the data-loading function. It does not mean that Kaggle is
+contacted every hour: when the local CSV exists, the loader uses the
+local file path rather than downloading from Kaggle.
+
+## 7. Git and Configuration
+
+The current `.gitignore` includes exclusions for:
+
+``` gitignore
 kaggle.json
 .streamlit/secrets.toml
-data/
+.venv
+__pycache__/
 ```
 
-### 4. setup_secrets.py
-**Role:** Local development helper
-**Security:** Creates local secrets file (not committed)
+It also contains the entry `Data/archive.zip` with an uppercase `D`.
 
-```python
-# Reads kaggle.json → Creates secrets.toml
+The current repository tracks these files:
+
+``` text
+data/ai_job_dataset.csv
+data/legalcode.txt
 ```
 
-### 5. verify_setup.py
-**Role:** Pre-deployment validation
-**Security:** Checks no secrets will be committed
+Therefore, the statement that `.gitignore` excludes the entire lowercase
+`data/` directory would be incorrect.
 
-```python
-# Verifies .gitignore, checks git status
+A `.gitignore` rule only prevents untracked matching files from being
+added; it does not automatically remove files that are already tracked
+by Git.
+
+## 8. Security Notes
+
+The project uses the following practices:
+
+-   Kaggle credentials are not hardcoded in the data-loading source
+    code.
+-   The `.gitignore` excludes the expected local Kaggle credential file
+    and Streamlit secrets file.
+-   The Streamlit configuration file contains presentation and server
+    settings, not Kaggle credentials.
+-   The application uses the Kaggle API's authentication mechanism when
+    it needs to download the dataset.
+
+These points describe the repository and code configuration. They should
+not be interpreted as a guarantee that every secret is encrypted, that
+credentials are never present in process memory, or that environment
+variables are cleared after use.
+
+Before publishing changes, review Git status and ensure that no
+credential files or secret values are staged.
+
+## 9. Error Handling
+
+The data loader handles exceptions during the Kaggle
+download/authentication path by displaying an error and setup guidance
+in the Streamlit app, then returning `None`.
+
+If the dataset path is available, `load_dataset()` attempts to read and
+prepare the CSV. If loading or preparation fails, it displays an error
+and returns `None`.
+
+The current implementation does not provide a separate
+setup-verification script or an automated secrets-generation script.
+
+## 10. Running CareerPulse Locally
+
+Activate the project's virtual environment, then run:
+
+``` powershell
+streamlit run Dashboard.py
 ```
 
----
+The application opens in the browser using Streamlit's local server.
 
-## 🔄 State Management
+## 11. Summary
 
-### App Startup Sequence
+The current CareerPulse implementation has these characteristics:
 
-```
-1. Streamlit starts
-   │
-   ├─→ Loads st.secrets from Streamlit Cloud
-   │
-2. User visits page
-   │
-   ├─→ Dashboard.py imports data_loader
-   │
-3. load_dataset() called
-   │
-   ├─→ Check: Does data/ai_job_dataset.csv exist?
-   │   │
-   │   NO ─→ Continue
-   │   YES ─→ Load file, skip download
-   │
-4. download_kaggle_dataset() called
-   │
-   ├─→ Check: Are kaggle credentials available?
-   │   │
-   │   NO ─→ Error, show instructions
-   │   YES ─→ Continue
-   │
-5. Authenticate with Kaggle API
-   │
-   ├─→ Set environment variables from secrets
-   │
-6. Download dataset
-   │
-   ├─→ api.dataset_download_files()
-   │
-7. Extract to data/
-   │
-8. Load into DataFrame
-   │
-   ├─→ pd.read_csv()
-   │   Clean data
-   │   Process columns
-   │
-9. Cache result (@st.cache_data)
-   │
-10. Return DataFrame to app
-    │
-11. App renders visualizations
-```
+-   The dashboard and Search Jobs page share `utils/data_loader.py`.
+-   The loader checks the local CSV before attempting Kaggle
+    authentication.
+-   The CSV is currently committed to the repository.
+-   Kaggle API download is a fallback for when the local CSV is
+    unavailable.
+-   The loader prepares selected columns and caches the resulting
+    DataFrame for one hour.
+-   Kaggle credentials can be supplied through Streamlit secrets or the
+    local `~/.kaggle/kaggle.json` file.
+-   The architecture documentation reflects the current repository
+    rather than describing setup scripts or security behaviour that are
+    not implemented.
 
----
+------------------------------------------------------------------------
 
-## 🎯 Comparison: Different Approaches
-
-### Approach 1: Current (Streamlit Secrets + Kaggle API) ⭐
-
-```
-GitHub Repo          Streamlit Cloud         Kaggle
-    │                      │                    │
-    │                      │                    │
-    ├─ Code only ─────────►│                    │
-    │  (no secrets)        │                    │
-    │                      │                    │
-    │                  Reads secrets            │
-    │                      │                    │
-    │                      ├─ API request ─────►│
-    │                      │                    │
-    │                      │◄─── Dataset ───────┤
-    │                      │                    │
-```
-
-**Pros:** ✅ Secure, ✅ No large files in repo, ✅ Auto-updates
-**Cons:** ⏱️ Initial download time
-
-### Approach 2: Commit Dataset to Repo
-
-```
-GitHub Repo          Streamlit Cloud
-    │                      │
-    ├─ Code + Data ───────►│
-    │  (large repo)        │
-    │                      │
-    │                  Reads local file
-    │                      │
-```
-
-**Pros:** ⚡ Fast load
-**Cons:** 📦 Large repo, 🔄 Manual updates, ⚠️ Size limits
-
-### Approach 3: External Hosting (S3, etc.)
-
-```
-GitHub Repo      Streamlit Cloud      S3/CDN
-    │                  │                 │
-    ├─ Code ──────────►│                 │
-    │  (no data)       │                 │
-    │                  ├─ HTTP GET ─────►│
-    │                  │                 │
-    │                  │◄─── Dataset ────┤
-```
-
-**Pros:** ⚡ Fast, 📦 Small repo
-**Cons:** 💰 Costs, 🔧 More setup
-
----
-
-## 📊 Performance Characteristics
-
-| Scenario | Time | Network | Storage |
-|----------|------|---------|---------|
-| First load (no cache) | 5-15s | ~10-50MB download | Temp cache |
-| Cached load | <1s | 0 | In-memory |
-| Cache expired (1hr) | 5-15s | ~10-50MB | Refresh cache |
-| Local file exists | <1s | 0 | Local disk |
-
----
-
-## 🔧 Configuration Points
-
-### 1. Dataset ID
-**Location:** [utils/data_loader.py:12](./utils/data_loader.py#L12)
-```python
-dataset_id='pratyushpuri/global-ai-job-market-trend-2025'
-```
-
-### 2. Cache Duration
-**Location:** [utils/data_loader.py:87](./utils/data_loader.py#L87)
-```python
-@st.cache_data(ttl=3600)  # 1 hour
-```
-
-### 3. Data Path
-**Location:** [utils/data_loader.py:23](./utils/data_loader.py#L23)
-```python
-dataset_path = 'data/ai_job_dataset.csv'
-```
-
----
-
-## 🚦 Error Handling Flow
-
-```
-load_dataset() called
-    │
-    ├─→ Try: download_kaggle_dataset()
-    │       │
-    │       ├─→ Try: Read st.secrets
-    │       │       │
-    │       │       ├─→ Success → Download
-    │       │       │
-    │       │       └─→ Error → Try ~/.kaggle/kaggle.json
-    │       │                   │
-    │       │                   ├─→ Success → Download
-    │       │                   │
-    │       │                   └─→ Error → Show instructions
-    │       │
-    │       └─→ Catch: Show error + help text
-    │
-    └─→ Return: DataFrame or None
-```
-
----
-
-## 🎓 Learning Resources
-
-### For Understanding This Architecture
-
-1. **Streamlit Secrets Management**
-   - https://docs.streamlit.io/streamlit-community-cloud/deploy-your-app/secrets-management
-
-2. **Kaggle API**
-   - https://www.kaggle.com/docs/api
-
-3. **Git Security Best Practices**
-   - https://docs.github.com/en/authentication/keeping-your-account-and-data-secure
-
-4. **Environment Variables**
-   - https://12factor.net/config
-
----
-
-## 📝 Summary
-
-This architecture provides:
-
-✅ **Security:** Multiple layers protect credentials
-✅ **Simplicity:** Automated download and caching
-✅ **Flexibility:** Works locally and in cloud
-✅ **Performance:** Intelligent caching reduces API calls
-✅ **Maintainability:** Clear separation of concerns
-
-**Key Innovation:** Using Streamlit's built-in secrets management eliminates the need for complex credential handling while maintaining security.
-
----
-
-*Architecture designed for secure, efficient Kaggle dataset integration*
-*Last updated: 2025-12-07*
+*Architecture documentation for CareerPulse.*

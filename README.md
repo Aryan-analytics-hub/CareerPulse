@@ -1,294 +1,253 @@
-# AI Job Market Explorer
+# CareerPulse — AI Job Market Explorer
 
-An interactive Streamlit dashboard for exploring AI/ML job market trends and insights.
+CareerPulse is a Streamlit dashboard for exploring AI and machine-learning job-market data. It provides interactive market visualizations, job-search filters, salary comparisons across currencies, and CSV export of filtered job listings.
+
+This repository is a continued and modified version of the original project by Mohammadreza Hendiani. Original project attribution and the MIT license are retained.
 
 ## Overview
 
-The AI Job Market Explorer analyzes 2,000+ AI/ML job postings from October 2024 to July 2025, providing valuable insights into:
+The current dataset contains **15,000 job records and 20 columns**. CareerPulse helps explore:
 
-- Salary trends across experience levels and locations
-- Most in-demand technical skills
-- Work type distributions (Remote, Hybrid, On-site)
-- Geographic distribution of opportunities
-- Monthly posting trends
+- Salary patterns across experience levels and company locations
+- Job titles and employment types
+- Remote, hybrid, and on-site work distributions
+- Required skills and industry information
+- Job-posting dates and other job attributes
+
+The dashboard uses the dataset stored at `data/ai_job_dataset.csv` by default.
 
 ## Features
 
-- **Interactive Visualizations**: Explore data through dynamic Plotly charts
-- **Job Search**: Filter jobs by work type, experience level, company location, skills, and more
-- **Currency Conversion**: View salaries in 7 different currencies with real-time exchange rates
-- **Complete Data Export**: Download filtered job data with ALL fields (including skills, dates, etc.) for further analysis
-- **Theme Support**: Switch between light and dark themes
+- **Interactive dashboard:** Explore job-market information through Plotly visualizations.
+- **Job search:** Filter job listings using the available search-page filters, including work type, experience level, company location, and other job attributes.
+- **Currency selection:** View salary information in supported display currencies. Exchange rates are requested from ExchangeRate-API, with fallback rates available if the API cannot be reached.
+- **CSV export:** Export filtered job listings from the Search Jobs page for further analysis.
+- **Streamlit multi-page app:** Navigate between the Dashboard, Search Jobs, and About pages.
 
-## Screenshots
+## Project structure
 
-The dashboard includes:
-- Market overview with KPI metrics
-- Salary distribution by experience level
-- Job title and work type distributions
-- Skills demand analysis
-- Country-wise salary comparisons
+```text
+CareerPulse/
+├── Dashboard.py
+├── pages/
+│   ├── 01_Search_Jobs.py
+│   └── 02_About.py
+├── utils/
+│   └── data_loader.py
+├── data/
+│   ├── ai_job_dataset.csv
+│   └── legalcode.txt
+├── .streamlit/
+│   └── config.toml
+├── ARCHITECTURE.md
+├── DEPLOYMENT.md
+├── KAGGLE_SETUP.md
+├── README_KAGGLE_INTEGRATION.md
+├── requirements.txt
+├── LICENSE
+└── .gitignore
+```
 
-## Prerequisites
+## Requirements
 
-- Python 3.9 or higher
-- pip (Python package manager)
-- Git (optional, for cloning)
+- Python with a version compatible with the packages listed in `requirements.txt`
+- pip
+- Git (if cloning the repository)
 
-Check your versions:
+Check your Python and pip versions:
 
-```bash
+```powershell
 python --version
-pip --version
+python -m pip --version
 ```
 
 ## Installation
 
-### Option A: Clone the Repository
+### 1. Clone this repository
 
-```bash
-git clone https://github.com/BigData-SRH/Mohammadreza-Job-search.git
-cd Mohammadreza-Job-search
+```powershell
+git clone https://github.com/Aryan-analytics-hub/CareerPulse.git
+cd CareerPulse
 ```
 
-### Option B: Download ZIP
+Alternatively, download the repository as a ZIP file from GitHub and extract it.
 
-1. Click "Code" then "Download ZIP"
-2. Extract the ZIP file
-3. Open the folder in your terminal
+### 2. Create and activate a virtual environment
 
-### Set Up Virtual Environment
+Create the environment:
 
-Create a virtual environment:
-
-```bash
+```powershell
 python -m venv .venv
 ```
 
-Activate it:
+Activate it in Windows PowerShell:
 
-**macOS / Linux:**
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+On macOS or Linux:
+
 ```bash
 source .venv/bin/activate
 ```
 
-**Windows (PowerShell):**
+### 3. Install dependencies
+
 ```powershell
-.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 ```
 
-### Install Dependencies
+## Run the application
 
-```bash
-pip install --upgrade pip
-pip install -r requirements.txt
+From the project root, run:
+
+```powershell
+streamlit run Dashboard.py
 ```
+
+Streamlit normally opens the application at:
+
+```text
+http://localhost:8501
+```
+
+## Application navigation
+
+- **Dashboard:** Market overview and visual analysis.
+- **Search Jobs:** Search and filter job listings, then export the filtered results.
+- **About:** Project information and details about the data and application.
+
+The sidebar provides the available display settings, including currency selection.
 
 ## Dataset
 
-Download the dataset from Kaggle:
+The application expects the CSV at:
 
-**Source:** [Global AI Job Market Trend 2025](https://www.kaggle.com/datasets/pratyushpuri/global-ai-job-market-trend-2025)
-
-**License:** CC0 1.0 Universal (Public Domain)
-
-1. Download the dataset from the link above
-2. Extract the CSV file
-3. Place it in the `data/` folder as `ai_job_dataset.csv`
-
-## Usage
-
-Run the Streamlit app:
-
-```bash
-streamlit run app.py
+```text
+data/ai_job_dataset.csv
 ```
 
-The app will open at `http://localhost:8501`
+The current repository includes this file, so a normal local run or deployment can use the local copy without Kaggle credentials.
 
-### Navigation
+The dataset is also available from Kaggle:
 
-- **Dashboard (Home)**: Market overview with trends and statistics
-- **Search Jobs**: Filter and search job listings
-- **About**: Documentation and project information
+[Global AI Job Market Trend 2025](https://www.kaggle.com/datasets/pratyushpuri/global-ai-job-market-trend-2025)
 
-### Settings (Sidebar)
+The loader in `utils/data_loader.py` checks for the local CSV first. If it is missing, it can attempt to download the configured Kaggle dataset using either Streamlit secrets or a local Kaggle credentials file. See [KAGGLE_SETUP.md](./KAGGLE_SETUP.md) and [README_KAGGLE_INTEGRATION.md](./README_KAGGLE_INTEGRATION.md) for details.
 
-Available on all pages:
-- **Theme**: Toggle between Light and Dark modes
-- **Currency**: Select display currency (USD, EUR, GBP, CAD, AUD, INR, JPY)
-- **Reset**: Reset all settings to defaults
+### Data preparation
 
-### Downloading Data
+The shared data loader performs these preparation steps:
 
-The "Download Filtered Data as CSV" button on the Search Jobs page exports the **complete raw data** for all filtered jobs, including:
+- Reads the CSV using pandas.
+- Converts `salary_usd` to a numeric value.
+- Converts `posting_date` to a datetime value.
+- Removes records missing `salary_usd` or `posting_date`.
+- Derives `work_type` from `remote_ratio`:
+  - `0` → `On-site`
+  - `100` → `Remote`
+  - Other values → `Hybrid`
+  - Missing values → `Unknown`
 
-- All fields shown in the table (job title, company, location, etc.)
-- Fields NOT shown in the table: `required_skills`, `posting_date`, and more
-- Original salary in USD (`salary_usd` column)
-- Converted salary in your selected currency (`salary_converted` column)
-- The currency used for conversion (`converted_currency` column)
-
-This allows you to perform your own analysis on the complete dataset.
-
-## Currency Conversion
-
-### API Provider
-
-This dashboard uses [ExchangeRate-API](https://www.exchangerate-api.com/) to fetch real-time currency exchange rates.
-
-### How It Works
-
-1. **API Endpoint**: The dashboard calls `https://api.exchangerate-api.com/v4/latest/USD` to fetch current exchange rates with USD as the base currency.
-
-2. **Rate Caching**: Exchange rates are cached for 1 hour to minimize API calls and ensure fast page loads. After 1 hour, fresh rates are automatically fetched.
-
-3. **Conversion Formula**: All salaries in the dataset are stored in USD. When you select a different display currency:
-   ```
-   salary_display = salary_usd * exchange_rate
-   ```
-
-4. **Fallback Rates**: If the API is unavailable, the dashboard uses fallback rates to ensure functionality.
-
-### Supported Currencies
-
-| Currency | Code | Description |
-|----------|------|-------------|
-| US Dollar | USD | Base currency (no conversion needed) |
-| Euro | EUR | European Union |
-| British Pound | GBP | United Kingdom |
-| Canadian Dollar | CAD | Canada |
-| Australian Dollar | AUD | Australia |
-| Indian Rupee | INR | India |
-| Japanese Yen | JPY | Japan |
-
-### Currency Display in Charts
-
-- All salary visualizations clearly indicate when currency conversion has been applied
-- Captions below charts show the conversion source (e.g., "Converted to EUR from original local currencies")
-- Hover over data points to see additional currency information
-- The "Average Salary by Country" chart shows the original currency for each country
-
-## Project Structure
-
-```
-ai-job-explorer/
-├── app.py                    # Main dashboard page
-├── pages/
-│   ├── 01_Search_Jobs.py    # Job search and filter page
-│   └── 02_About.py          # Documentation and about page
-├── data/
-│   └── ai_job_dataset.csv   # Dataset (download separately)
-├── .streamlit/
-│   └── config.toml          # Streamlit configuration
-├── requirements.txt         # Python dependencies
-├── .gitignore              # Git ignore rules
-└── README.md               # This file
-```
-
-## Work Type Classification
-
-The dashboard categorizes jobs based on remote work percentage:
-- **On-site**: 0% remote work
-- **Hybrid**: Any percentage between 0% and 100%
-- **Remote**: 100% remote work
-
-## Data Fields
+### Main data fields
 
 | Field | Description |
-|-------|-------------|
-| job_title | Position title (e.g., Data Scientist, ML Engineer) |
-| company_name | Hiring company name |
-| company_location | Country where the company is located |
-| company_size | Organization size (S=Small, M=Medium, L=Large, E=Enterprise) |
-| experience_level | Required experience (EN=Entry, MI=Mid, SE=Senior, EX=Executive) |
-| employment_type | Full-time (FT), Part-time (PT), Contract (CT), Freelance (FL) |
-| salary_usd | Annual salary in USD (base currency for all conversions) |
-| remote_ratio | Percentage of remote work allowed (0-100) |
-| required_skills | Technical skills required for the position |
-| posting_date | When the job was posted |
+|---|---|
+| `job_id` | Job record identifier |
+| `job_title` | Position title |
+| `salary_usd` | Salary value represented in USD |
+| `salary_currency` | Currency field supplied in the dataset |
+| `experience_level` | Experience category (EN, MI, SE, EX) |
+| `employment_type` | Employment category (FT, PT, CT, FL) |
+| `company_location` | Company location |
+| `company_size` | Company size category |
+| `employee_residence` | Employee residence location |
+| `remote_ratio` | Remote-work percentage |
+| `required_skills` | Skills listed for the job |
+| `education_required` | Education requirement |
+| `years_experience` | Years of experience |
+| `industry` | Industry category |
+| `posting_date` | Date the job was posted |
+| `application_deadline` | Application deadline |
+| `job_description_length` | Job-description length field |
+| `benefits_score` | Benefits score field |
+| `company_name` | Company name |
+| `work_type` | Work arrangement derived by the loader |
 
-## Technical Stack
+## Currency conversion
+
+CareerPulse uses ExchangeRate-API to obtain exchange-rate data for salary display. The application also has fallback rates for cases where the API is unavailable.
+
+The conversion is based on the `salary_usd` field and the selected display currency. The API response is cached by the application to reduce repeated requests.
+
+Supported display currencies in the current interface include:
+
+| Currency | Code |
+|---|---|
+| US Dollar | USD |
+| Euro | EUR |
+| British Pound | GBP |
+| Canadian Dollar | CAD |
+| Australian Dollar | AUD |
+| Indian Rupee | INR |
+| Japanese Yen | JPY |
+
+The displayed conversion is for analysis and comparison; the underlying dataset's original fields remain available in the exported job records.
+
+## CSV export
+
+The Search Jobs page provides an option to download filtered job records as a CSV file.
+
+The export is intended to preserve the filtered job data for further analysis. It does not add the undocumented `salary_converted` or `converted_currency` columns described in older versions of this README.
+
+## Technical stack
 
 | Technology | Purpose |
-|------------|---------|
-| Python 3.9+ | Core programming language |
+|---|---|
+| Python | Application programming language |
 | Streamlit | Web application framework |
-| Pandas | Data manipulation and analysis |
+| Pandas | Data loading and manipulation |
 | NumPy | Numerical computing |
-| Plotly | Interactive visualizations |
-| Requests | HTTP library for API calls |
+| Plotly | Interactive charts and visualizations |
+| Requests | HTTP requests for exchange-rate data |
+| Kaggle API | Optional dataset download fallback |
 
-### External APIs
+See `requirements.txt` for the project's dependency list.
 
-| API | URL | Purpose |
-|-----|-----|---------|
-| ExchangeRate-API | https://api.exchangerate-api.com/v4/latest/USD | Real-time currency exchange rates |
+## Deployment
+
+The application can be deployed to Streamlit Community Cloud from this repository.
+
+- Repository: `Aryan-analytics-hub/CareerPulse`
+- Branch: `main`
+- Main file: `Dashboard.py`
+
+Because the current repository includes `data/ai_job_dataset.csv`, Kaggle secrets are not required for the normal deployment. Kaggle credentials are only needed if the local CSV is absent and the loader must use its Kaggle fallback.
+
+See [DEPLOYMENT.md](./DEPLOYMENT.md) for deployment instructions.
 
 ## Contributing
 
-Contributions are welcome! To contribute:
+Suggestions and improvements are welcome. Before submitting changes:
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/YourFeature`)
-3. Make your changes
-4. Commit your changes (`git commit -m 'Add some feature'`)
-5. Push to the branch (`git push origin feature/YourFeature`)
-6. Open a Pull Request
+1. Create a feature branch.
+2. Make and test your changes.
+3. Review the files staged for commit.
+4. Include relevant documentation updates.
 
-Please ensure your code follows the existing style and includes appropriate documentation.
+## License and attribution
 
-## Bug Reports
+**Project code:** This repository retains the MIT License and original copyright notice for Mohammadreza Hendiani. See [LICENSE](./LICENSE).
 
-Found a bug or have a suggestion?
+**Original project:** [Man2Dev / Mohammadreza-Job-search](https://github.com/Man2Dev/streamlit-Job-search).
 
-1. Go to [GitHub Issues](https://github.com/BigData-SRH/Mohammadreza-Job-search/issues)
-2. Click "New Issue"
-3. Provide a clear description
-4. Include steps to reproduce (if applicable)
-5. Add screenshots if helpful
-
-## License
-
-**Project Code:** MIT License
-
-```
-MIT License
-
-Copyright (c) 2025 Mohammadreza Hendiani
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
-**Dataset:** CC0 1.0 Universal (Public Domain Dedication)
+**Dataset:** The original project identifies the Kaggle dataset as CC0 1.0 Universal. Refer to the [Kaggle dataset page](https://www.kaggle.com/datasets/pratyushpuri/global-ai-job-market-trend-2025) for its current licensing and usage information.
 
 ## Acknowledgments
 
-- Dataset by [Pratyush Puri](https://www.kaggle.com/pratyushpuri) on Kaggle
-- Built with [Streamlit](https://streamlit.io/)
-- Visualizations powered by [Plotly](https://plotly.com/)
-- Currency rates from [ExchangeRate-API](https://www.exchangerate-api.com/)
-
-## Contact
-
-**Mohammadreza Hendiani**
-
-- Website: [hendiani.me](https://hendiani.me)
-- LinkedIn: [mohammadreza-hendiani](https://linkedin.com/in/mohammadreza-hendiani)
-- GitHub: [Man2Dev](https://github.com/Man2Dev)
+- Original project by Mohammadreza Hendiani.
+- Dataset published by [Pratyush Puri on Kaggle](https://www.kaggle.com/pratyushpuri).
+- [Streamlit](https://streamlit.io/) for the application framework.
+- [Plotly](https://plotly.com/) for interactive visualizations.
+- [ExchangeRate-API](https://www.exchangerate-api.com/) for exchange-rate data.

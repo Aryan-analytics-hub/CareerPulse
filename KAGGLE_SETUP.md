@@ -1,215 +1,165 @@
-# Quick Setup Guide: Connecting Kaggle Dataset
+# Kaggle Dataset Setup Guide
 
-This is a **quick reference guide** for securely connecting your Kaggle dataset without exposing credentials.
+This guide explains how CareerPulse loads its job-market dataset and how to configure Kaggle access when the local CSV is unavailable.
 
-## 🚀 Quick Start (3 Steps)
+## 1. How CareerPulse currently loads data
 
-### 1. Get Kaggle Credentials
+CareerPulse uses the shared loader in `utils/data_loader.py`.
 
-```bash
-# Download your Kaggle API token from:
-https://www.kaggle.com/settings
-# Click "Create New API Token" in the API section
+The loader follows this order:
+
+1. It checks for `data/ai_job_dataset.csv`.
+2. If that file exists, it uses the local CSV. Kaggle authentication is not required.
+3. If the file is missing, it attempts to download the dataset from Kaggle using configured credentials.
+4. It reads the CSV and prepares the data for the dashboard.
+
+The configured Kaggle dataset is:
+
+```text
+pratyushpuri/global-ai-job-market-trend-2025
 ```
 
-### 2. Run Setup Script
+**Important:** The repository currently contains `data/ai_job_dataset.csv`. Therefore, a normal run uses the committed local dataset rather than downloading it from Kaggle.
 
-```bash
-# Automatic setup (recommended)
-python setup_secrets.py
+## 2. Run CareerPulse locally
 
-# Or manual setup
-mkdir -p ~/.kaggle
-mv ~/Downloads/kaggle.json ~/.kaggle/
-chmod 600 ~/.kaggle/kaggle.json
-```
+From the project root, activate your virtual environment if it is not already active, then run:
 
-### 3. Run Streamlit App
-
-```bash
+```powershell
 streamlit run Dashboard.py
 ```
 
-The app will automatically download the dataset from Kaggle on first run!
+If `data/ai_job_dataset.csv` exists, no Kaggle token is needed for this run.
 
----
+## 3. Configure Kaggle credentials (fallback only)
 
-## 📋 Deployment to Streamlit Cloud
+Configure credentials if you remove or do not have the local CSV and want the loader to retrieve it from Kaggle.
 
-### Step 1: Push to GitHub (Without Credentials!)
+You need a Kaggle account and an API token. On Kaggle, open **Settings** and create a new API token. Kaggle downloads a file named `kaggle.json`.
 
-```bash
-# Verify sensitive files are NOT being committed
-git status
+Do not share the contents of `kaggle.json` or paste your API key into source code.
 
-# You should NOT see:
-# - kaggle.json
-# - .streamlit/secrets.toml
-# - data/*.csv
+### Option A: Kaggle's local credentials file
 
-# If you see them, they're already in .gitignore - good!
+On Windows, place `kaggle.json` in:
 
-# Commit and push
-git add .
-git commit -m "Deploy app"
-git push origin main
+```text
+%USERPROFILE%\.kaggle\kaggle.json
 ```
 
-### Step 2: Deploy on Streamlit Cloud
+For example, if the file is in your Downloads folder, you can use PowerShell:
 
-1. Go to [share.streamlit.io](https://share.streamlit.io/)
-2. Click "New app"
-3. Select your repository: `BigData-SRH/Mohammadreza-Job-search`
-4. Main file: `Dashboard.py`
-5. Click "Deploy"
+```powershell
+New-Item -ItemType Directory -Force "$env:USERPROFILE\.kaggle"
+Copy-Item "$env:USERPROFILE\Downloads\kaggle.json" "$env:USERPROFILE\.kaggle\kaggle.json"
+```
 
-### Step 3: Add Secrets on Streamlit Cloud
+The loader checks this location when Streamlit secrets are not configured.
 
-**This is the critical step!**
+### Option B: Streamlit secrets
 
-1. In your deployed app, click **Settings** ⚙️
-2. Click **Secrets**
-3. Paste your Kaggle credentials in TOML format:
+The loader also supports Streamlit secrets. Create a local file at:
+
+```text
+.streamlit/secrets.toml
+```
+
+Add your own Kaggle credentials in this format:
 
 ```toml
 [kaggle]
-username = "your_kaggle_username"
-key = "your_kaggle_api_key_here"
+username = "YOUR_KAGGLE_USERNAME"
+key = "YOUR_KAGGLE_API_KEY"
 ```
 
-4. Click **Save**
-5. App will restart automatically
+Replace the placeholders with your own values. Do not commit this file.
 
-**Where to find these values?**
-- Open the `kaggle.json` file you downloaded
-- Copy the `username` and `key` values
+The repository's `.gitignore` includes `.streamlit/secrets.toml` and `kaggle.json`. However, `.gitignore` does not remove a secret file that has already been committed, so always check Git status before publishing changes.
+
+## 4. Deploying on Streamlit Community Cloud
+
+The repository to select for this project is:
+
+```text
+https://github.com/Aryan-analytics-hub/CareerPulse
+```
+
+Use `Dashboard.py` as the app's main file.
+
+The current repository includes `data/ai_job_dataset.csv`, so the deployed app can load that local file without Kaggle credentials. If you later deploy a version without the CSV, add the Kaggle credentials through the app's Streamlit Community Cloud **Secrets** settings using the same TOML structure:
+
+```toml
+[kaggle]
+username = "YOUR_KAGGLE_USERNAME"
+key = "YOUR_KAGGLE_API_KEY"
+```
+
+Do not put credentials in `Dashboard.py`, another tracked source file, or a public repository.
+
+For deployment-specific instructions, see [DEPLOYMENT.md](./DEPLOYMENT.md) and the [Streamlit secrets documentation](https://docs.streamlit.io/streamlit-community-cloud/get-started/deploy-an-app/connect-to-data-sources/secrets-management).
+
+## 5. Dataset and Git notes
+
+The current repository tracks these files:
+
+- `data/ai_job_dataset.csv`
+- `data/legalcode.txt`
+
+The CSV is therefore part of the repository; it is not automatically excluded by the current `.gitignore`.
+
+Before committing or pushing, review the exact files that Git will include:
+
+```powershell
+git status --short
+git ls-files .\data\
+```
+
+Do not assume that a file is ignored just because it contains data or credentials. Check it explicitly:
+
+```powershell
+git check-ignore -v .\path\to\file
+```
+
+Also remember that adding a path to `.gitignore` does not untrack a file that is already committed.
+
+## 6. Updating or replacing the dataset
+
+The loader does not automatically download a fresh Kaggle dataset every hour.
+
+`load_dataset()` uses Streamlit's `@st.cache_data(ttl=3600)` decorator. This means the cached, processed result expires after one hour. It does **not** mean that the Kaggle source dataset is downloaded again every hour. The loader checks for the local CSV first each time it needs to load the source file.
+
+To update the dataset, replace `data/ai_job_dataset.csv` with the updated CSV, keeping the expected filename and compatible columns. Review the changes before committing them.
+
+If you intentionally want to test the Kaggle fallback, temporarily move the local CSV out of `data/` and make sure one of the credential methods in Section 3 is configured. Restore the CSV after the test if you still want to keep using the repository's local copy.
+
+## 7. Troubleshooting
+
+### The dashboard cannot find the dataset
+
+- Confirm that `data/ai_job_dataset.csv` exists.
+- Check that the filename and folder match exactly.
+- If you are deliberately using the Kaggle fallback, confirm that your credentials are configured in one of the supported locations.
+
+### Kaggle authentication fails
+
+- Confirm that `kaggle.json` is in `%USERPROFILE%\.kaggle\`.
+- Or confirm that `.streamlit/secrets.toml` contains a `[kaggle]` section with `username` and `key`.
+- Check that the Kaggle token is valid and that you have access to the specified dataset.
+
+### The app continues to use the local CSV
+
+That is expected when `data/ai_job_dataset.csv` exists. The loader checks for this file before attempting Kaggle authentication.
+
+### The data does not appear to refresh
+
+The one-hour cache applies to the processed data returned by `load_dataset()`. It is not a scheduled Kaggle download. Replace the local CSV if you need to use a newer dataset.
+
+## 8. Additional resources
+
+- [Deployment guide](./DEPLOYMENT.md)
+- [Kaggle API documentation](https://www.kaggle.com/docs/api)
+- [Streamlit secrets documentation](https://docs.streamlit.io/streamlit-community-cloud/get-started/deploy-an-app/connect-to-data-sources/secrets-management)
 
 ---
 
-## 🔒 Security Checklist
-
-✅ **Already Protected** (files in `.gitignore`):
-- ✅ `kaggle.json` - Kaggle API credentials
-- ✅ `.streamlit/secrets.toml` - Local secrets
-- ✅ `data/*.csv` - Dataset files
-
-✅ **Safe to commit**:
-- ✅ `setup_secrets.py` - Setup helper script
-- ✅ `.streamlit/secrets.toml.example` - Template only
-- ✅ `utils/data_loader.py` - Data loading logic
-- ✅ All Python app files
-
----
-
-## 🎯 How It Works
-
-### Local Development
-```
-You → setup_secrets.py → .streamlit/secrets.toml → Streamlit App → Kaggle API → Dataset
-```
-
-### Streamlit Cloud Deployment
-```
-You → Streamlit Cloud Secrets UI → Streamlit App → Kaggle API → Dataset
-```
-
-### Key Features
-- **No credentials in code** - Uses Streamlit secrets
-- **No dataset in repo** - Downloaded automatically from Kaggle
-- **Fallback support** - Works with local files if API unavailable
-- **Caching** - Dataset cached for 1 hour for performance
-
----
-
-## 🛠️ Troubleshooting
-
-### Error: "Dataset file not found"
-
-**Solution:**
-```bash
-# Option 1: Download manually and place in data/ folder
-mkdir -p data
-# Download from Kaggle and save as data/ai_job_dataset.csv
-
-# Option 2: Configure Kaggle API
-python setup_secrets.py
-```
-
-### Error: "Kaggle credentials not found"
-
-**Local Development:**
-```bash
-python setup_secrets.py
-```
-
-**Streamlit Cloud:**
-1. Go to app Settings → Secrets
-2. Add your Kaggle credentials in TOML format
-3. Save and wait for app to restart
-
-### Error: "Permission denied" from Kaggle
-
-**Solutions:**
-1. Check that the Kaggle dataset is public
-2. Visit the dataset page and accept terms if required:
-   https://www.kaggle.com/datasets/pratyushpuri/global-ai-job-market-trend-2025
-3. Verify your API token is valid (regenerate if needed)
-
----
-
-## 📊 Alternative: Manual Dataset Upload
-
-If you prefer not to use Kaggle API:
-
-1. Download dataset from Kaggle manually
-2. Place in `data/ai_job_dataset.csv`
-3. The app will use the local file automatically
-
-**Note:** Local files take precedence over API downloads.
-
----
-
-## 🔄 Updating the Dataset
-
-### Automatic (Recommended)
-The app re-downloads the dataset every hour automatically.
-
-### Manual
-```bash
-# Delete cached data
-rm -rf data/ai_job_dataset.csv
-
-# Restart app - will download fresh copy
-streamlit run Dashboard.py
-```
-
----
-
-## 📚 Additional Resources
-
-- [Detailed Deployment Guide](./DEPLOYMENT.md)
-- [Streamlit Secrets Documentation](https://docs.streamlit.io/streamlit-community-cloud/get-started/deploy-an-app/connect-to-data-sources/secrets-management)
-- [Kaggle API Documentation](https://www.kaggle.com/docs/api)
-
----
-
-## ❓ FAQ
-
-**Q: Will my Kaggle credentials be exposed?**
-A: No! They're stored securely in Streamlit secrets and never committed to Git.
-
-**Q: Do I need to commit the dataset?**
-A: No! The app downloads it automatically using Kaggle API.
-
-**Q: What if I want to include the dataset in the repo?**
-A: Remove `data/` and `*.csv` from `.gitignore`, add the file, and commit.
-
-**Q: Is this free?**
-A: Yes! Streamlit Cloud, Kaggle API, and GitHub are all free for public projects.
-
-**Q: Can I use a different Kaggle dataset?**
-A: Yes! Modify the dataset ID in [utils/data_loader.py:12](./utils/data_loader.py#L12)
-
----
-
-**Need help?** Check [DEPLOYMENT.md](./DEPLOYMENT.md) for comprehensive guide.
+**Need help?** Review `utils/data_loader.py` to see the exact dataset-loading and credential-handling logic.

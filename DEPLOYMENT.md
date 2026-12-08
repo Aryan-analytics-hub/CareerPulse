@@ -1,224 +1,199 @@
-# Deployment Guide for Streamlit Cloud
+# Deployment Guide — CareerPulse
 
-This guide explains how to deploy the AI Job Market Explorer to Streamlit Cloud with secure Kaggle dataset access.
+This guide describes how to deploy the current CareerPulse application to Streamlit Community Cloud.
 
 ## Prerequisites
 
-1. GitHub account
-2. Kaggle account
-3. Streamlit Cloud account (free at https://streamlit.io/cloud)
+- A GitHub account with access to the CareerPulse repository
+- A Streamlit Community Cloud account
+- The project files committed to the repository
 
-## Setup Steps
+A Kaggle account and API token are only needed if the local dataset file is missing and the application must use its Kaggle download fallback.
 
-### 1. Get Kaggle API Credentials
+## 1. Confirm the repository
 
-1. Log in to your Kaggle account
-2. Go to **Account Settings**: https://www.kaggle.com/settings
-3. Scroll to **API** section
-4. Click **"Create New API Token"**
-5. Save the downloaded `kaggle.json` file (contains username and key)
+The current project repository is:
 
-**IMPORTANT:** Never commit `kaggle.json` to Git! It's already in `.gitignore`.
-
-### 2. Set Up Local Secrets (Optional - for local testing)
-
-Create `.streamlit/secrets.toml` in your project root:
-
-```toml
-[kaggle]
-username = "your_kaggle_username"
-key = "your_kaggle_api_key_from_kaggle_json"
+```text
+https://github.com/Aryan-analytics-hub/CareerPulse
 ```
 
-Replace with your actual credentials from `kaggle.json`.
+The main Streamlit entry point is:
 
-**IMPORTANT:** This file is in `.gitignore` and will NOT be committed.
+```text
+Dashboard.py
+```
 
-### 3. Push Code to GitHub
+## 2. Understand the dataset requirement
 
-```bash
-# Ensure sensitive files are ignored
-git status  # Should NOT show kaggle.json or secrets.toml
+The current repository tracks:
 
-# Add and commit your changes
-git add .
-git commit -m "Prepare for Streamlit Cloud deployment"
+```text
+data/ai_job_dataset.csv
+```
+
+The data loader in `utils/data_loader.py` checks for this file first. When it exists, the application uses the local CSV and does not need Kaggle credentials.
+
+If the local CSV is absent, the loader attempts to download the configured Kaggle dataset:
+
+```text
+pratyushpuri/global-ai-job-market-trend-2025
+```
+
+For that fallback, it supports either:
+- Streamlit secrets containing a `[kaggle]` section with `username` and `key`; or
+- A local Kaggle credentials file at `~/.kaggle/kaggle.json`.
+
+## 3. Test the application locally
+
+From the project root, activate the project's virtual environment if needed, then run:
+
+```powershell
+streamlit run Dashboard.py
+```
+
+Check that the dashboard loads and that the pages work. With the committed local CSV present, this test does not require Kaggle credentials.
+
+## 4. Review Git changes before pushing
+
+Before deployment, inspect the files that are changed or staged:
+
+```powershell
+git status --short
+git diff --check
+```
+
+Review the actual file list before staging. Add only the files you intend to publish, rather than automatically staging every change.
+
+For example, to stage a specific documentation file:
+
+```powershell
+git add .\DEPLOYMENT.md
+```
+
+Then review the staged changes:
+
+```powershell
+git diff --cached --stat
+git diff --cached
+```
+
+Commit and push only after you have checked the staged content:
+
+```powershell
+git commit -m "Update deployment documentation"
 git push origin main
 ```
 
-### 4. Deploy to Streamlit Cloud
+Do not commit `kaggle.json` or `.streamlit/secrets.toml`. The current `.gitignore` contains entries for these paths. Note that `.gitignore` does not remove files that are already tracked.
 
-#### Option A: Deploy from Streamlit Cloud Dashboard
+## 5. Create the Streamlit Community Cloud app
 
-1. Go to https://share.streamlit.io/
-2. Sign in with GitHub
-3. Click **"New app"**
-4. Select your repository
-5. Set **Main file path** to: `Dashboard.py`
-6. Click **"Deploy"**
+1. Open [Streamlit Community Cloud](https://share.streamlit.io/).
+2. Sign in using the GitHub account that can access the repository.
+3. Choose **New app**.
+4. Select the repository `Aryan-analytics-hub/CareerPulse`.
+5. Select the `main` branch.
+6. Set **Main file path** to `Dashboard.py`.
+7. Deploy the app.
 
-#### Option B: Deploy with URL
+Streamlit Community Cloud installs the Python dependencies declared in `requirements.txt` during deployment.
 
-Visit: `https://share.streamlit.io/deploy?repository=BigData-SRH/Mohammadreza-Job-search&branch=main&mainModule=Dashboard.py`
+## 6. Configure Streamlit secrets only if required
 
-### 5. Add Secrets to Streamlit Cloud (CRITICAL STEP)
+Because the repository currently contains `data/ai_job_dataset.csv`, the deployed application can use that local file without Kaggle credentials.
 
-After deploying, you MUST add your Kaggle credentials as secrets:
+If you later deploy without the CSV and need the Kaggle fallback:
 
-1. Go to your app dashboard on Streamlit Cloud
-2. Click **"Settings"** (⚙️ icon)
-3. Click **"Secrets"**
-4. Add your Kaggle credentials in TOML format:
+1. Open the app's settings in Streamlit Community Cloud.
+2. Open the **Secrets** section.
+3. Add the following TOML structure with your own Kaggle values:
 
 ```toml
 [kaggle]
-username = "your_kaggle_username"
-key = "your_kaggle_api_key"
+username = "YOUR_KAGGLE_USERNAME"
+key = "YOUR_KAGGLE_API_KEY"
 ```
 
-5. Click **"Save"**
-6. Your app will automatically restart with the new secrets
+4. Save the secrets and allow the app to restart.
 
-### 6. Verify Deployment
+Never put real credentials in source code, documentation, or a public Git repository. Do not paste API keys into chat.
 
-Your app will:
-1. Try to load dataset from `data/ai_job_dataset.csv` (if exists)
-2. If not found, download from Kaggle using API credentials
-3. Cache the data for 1 hour for better performance
+See the [Streamlit secrets documentation](https://docs.streamlit.io/streamlit-community-cloud/get-started/deploy-an-app/connect-to-data-sources/secrets-management).
 
-## Architecture Options
+## 7. Verify the deployed application
 
-### Option 1: Auto-Download from Kaggle (Implemented)
+After deployment:
 
-**Pros:**
-- No manual data upload needed
-- Always uses latest dataset from Kaggle
-- Secure (credentials in Streamlit secrets)
+- Open the app URL provided by Streamlit.
+- Confirm the dashboard loads.
+- Check the Search Jobs page and other navigation.
+- Test the filters and CSV export.
+- If the app fails, inspect the deployment logs in Streamlit Community Cloud.
 
-**Cons:**
-- First load might be slower (downloads dataset)
-- Requires Kaggle API access
+The app's data loader displays an error in the app if loading or processing the dataset fails. The loader's Kaggle fallback is only used when the local CSV is not present.
 
-**How it works:**
-- Uses `utils/data_loader.py` helper
-- Downloads dataset on first run
-- Caches for subsequent requests
+## 8. Data caching and updates
 
-### Option 2: Include Dataset in Repo (Alternative)
-
-If you prefer to include the dataset in your repository:
-
-1. Remove `data/` and `*.csv` from `.gitignore`
-2. Add the dataset file to `data/ai_job_dataset.csv`
-3. Commit and push to GitHub
-4. Dataset will be included in deployment
-
-**Pros:**
-- Faster initial load
-- No Kaggle API needed
-
-**Cons:**
-- Larger repository size
-- Must manually update dataset
-- Not ideal for large files (GitHub has 100MB file limit)
-
-### Option 3: Use GitHub Releases for Large Files
-
-For datasets > 25MB:
-
-1. Create a GitHub Release
-2. Attach dataset as release asset
-3. Download from release URL in code
-
-## Using the Data Loader
-
-The new `utils/data_loader.py` module handles dataset loading automatically:
+The `load_dataset()` function uses:
 
 ```python
-from utils.data_loader import load_dataset
-
-# This will automatically download from Kaggle if needed
-df = load_dataset()
+@st.cache_data(ttl=3600)
 ```
 
-## Troubleshooting
+This caches the processed data for up to one hour. It does **not** mean that the app automatically downloads a new dataset from Kaggle every hour.
 
-### "Dataset file not found" Error
+To update the dataset, replace `data/ai_job_dataset.csv` with a compatible updated CSV, test the application, and commit the data change if you intend to publish it. The loader expects the local file at that exact path.
 
-**Solution:** Ensure you've added Kaggle secrets in Streamlit Cloud settings.
+## 9. Troubleshooting
 
-### "Kaggle credentials not found" Error
+### App cannot find or load the dataset
 
-**Solution:**
-1. Check that secrets are properly formatted in TOML
-2. Restart the app from Streamlit Cloud dashboard
+- Confirm that `data/ai_job_dataset.csv` exists in the deployed repository.
+- Confirm the filename and directory are correct.
+- Check the Streamlit app logs for the underlying error.
+- If you intentionally deploy without the local CSV, configure Kaggle credentials as described in Section 6.
 
-### "Permission denied" from Kaggle API
+### Kaggle credentials are not found
 
-**Solution:**
-1. Verify your Kaggle API token is valid
-2. Ensure the dataset is public on Kaggle
-3. Check your Kaggle account has API access enabled
+This matters only when the local CSV is missing. Confirm that either:
+- Streamlit secrets contain `[kaggle]`, `username`, and `key`; or
+- The local environment has `~/.kaggle/kaggle.json`.
 
-### Dataset Not Downloading
+### Kaggle reports an authentication or permission error
 
-**Solution:**
-1. Check the dataset identifier is correct: `pratyushpuri/global-ai-job-market-trend-2025`
-2. Ensure you have accepted the dataset terms on Kaggle
-3. Check Streamlit Cloud logs for specific error messages
+- Confirm that the API token is valid.
+- Confirm that the Kaggle account can access the configured dataset.
+- If necessary, create a new token in Kaggle account settings.
 
-## Security Best Practices
+### The app does not show updated data
 
-✅ **DO:**
-- Store credentials in Streamlit secrets
-- Keep `kaggle.json` out of version control
-- Use `.gitignore` for sensitive files
+The cache TTL is one hour, but the source CSV is not automatically refreshed. Replace the local CSV with the intended version and redeploy the change.
 
-❌ **DON'T:**
-- Commit `kaggle.json` to Git
-- Hardcode credentials in code
-- Share your API key publicly
+## 10. Security checklist
 
-## Monitoring
+**Do:**
+- Keep Kaggle credentials out of source code and Git.
+- Use Streamlit secrets for Kaggle credentials in a cloud deployment when the fallback is needed.
+- Review `git status --short` and staged changes before committing.
+- Check whether sensitive files are tracked, not only whether they are ignored.
 
-Once deployed, you can:
-- View app logs in Streamlit Cloud dashboard
-- Monitor resource usage
-- See visitor analytics
-- Check for errors in real-time
+**Don't:**
+- Commit `kaggle.json`.
+- Commit `.streamlit/secrets.toml`.
+- Hardcode API keys in Python files.
+- Assume `.gitignore` removes files that have already been committed.
 
-## Updating the App
+If a Kaggle API key is exposed, revoke it in Kaggle and create a replacement. Deleting the file in a later commit does not erase earlier Git history.
 
-To update your deployed app:
+## 11. Cost and external services
 
-```bash
-# Make changes locally
-git add .
-git commit -m "Your update message"
-git push origin main
-```
+The project uses GitHub for source control, Streamlit Community Cloud for hosting, and Kaggle as an optional dataset download source. Pricing, usage limits, and service availability can change; check each provider's current terms before deployment.
 
-Streamlit Cloud will automatically detect changes and redeploy!
+## Related files
 
-## Alternative: Local Dataset
-
-If you want to avoid Kaggle API entirely:
-
-1. Download dataset manually from Kaggle
-2. Place in `data/ai_job_dataset.csv`
-3. Remove `kaggle>=1.5.16` from `requirements.txt`
-4. The app will use the local file
-
-## Cost
-
-- Streamlit Cloud: **FREE** (for public apps)
-- Kaggle API: **FREE**
-- GitHub: **FREE** (for public repos)
-
-**Total Cost: $0** 🎉
-
-## Support
-
-- Streamlit Docs: https://docs.streamlit.io/
-- Kaggle API Docs: https://www.kaggle.com/docs/api
-- GitHub Issues: Report problems in your repo's Issues tab
+- `Dashboard.py` — main Streamlit application.
+- `utils/data_loader.py` — local CSV loading and Kaggle fallback.
+- `requirements.txt` — Python dependencies.
+- `KAGGLE_SETUP.md` — Kaggle setup reference.
+- `README_KAGGLE_INTEGRATION.md` — details of dataset loading and credential handling.
